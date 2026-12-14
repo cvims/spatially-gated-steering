@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spatially Gated Steering (WACV 2027)</title>
+<meta name="description" content="Per-person demographic steering for multi-person text-to-image generation on FLUX.1-dev and SD3.5-Large.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav>
+  <a class="brand" href="#top">SGS</a>
+  <a href="#method">Method</a>
+  <a href="#gallery">Gallery</a>
+  <a href="#results">Results</a>
+  <a href="#code">Code</a>
+  <a href="#cite">Cite</a>
+</nav>
+
+<header id="top">
+  <p class="venue">WACV 2027</p>
+  <h1>Spatially Gated Demographic Steering for Debiasing Multi-Person Text-to-Image Generation</h1>
+  <p class="authors">Venkatesh Thirugnana Sambandham · Torsten Schön<br>Technische Hochschule Ingolstadt</p>
+  <p class="buttons">
+    <a class="btn primary" href="https://arxiv.org/pdf/2610.29651">Paper (PDF)</a>
+    <a class="btn" href="https://arxiv.org/abs/2610.29651">arXiv</a>
+    <a class="btn" href="https://github.com/cvims/spatially-gated-steering">Code on GitHub</a>
+  </p>
+</header>
+
+<main>
+<section class="hero">
+  <p class="lede">Ask a text-to-image model for three farmers and you tend to get three similar people.
+  <b>SGS gives each person their own demographic target</b>, inside their own mask, during a single generation.</p>
+  <div class="compare" id="hero-compare">
+    <img class="under" alt="Unsteered FLUX.1-dev image">
+    <img class="over" alt="SGS image, same prompt and seed">
+    <span class="tag left">Baseline</span><span class="tag right">SGS</span>
+    <div class="handle"></div>
+    <input type="range" min="0" max="100" value="50" aria-label="Reveal baseline versus SGS">
+  </div>
+  <p class="caption" id="hero-caption"></p>
+  <div class="chips" id="hero-chips"></div>
+</section>
+
+<section>
+  <h2>Abstract</h2>
+  <p>Text-to-Image models reproduce societal stereotypes, and existing mitigation applies one demographic
+  correction to the whole scene. In multi-person scene generation this creates a trade-off: global steering
+  improves aggregate balance only by homogenizing the people within an image. Steering-based methods like
+  Embedding Arithmetic drive the intra-image diversity below the unsteered baseline. Text- and
+  latent-projection approaches shift the aggregate skew with only marginal gains in intra-image diversity.
+  We present Spatially Gated Steering (SGS), which steers the demographics of each person independently by
+  extracting per-person masks from the Diffusion Transformer's (DiT) internal attention maps at a critical
+  denoising timestep and applying a distinct demographic vector within each mask for the remaining steps.
+  SGS needs no fine-tuning, inversion or layout specifications, and uses a lightweight segmentor over frozen
+  DiT attention features to localize subjects at early timesteps. On skewed occupational prompts, SGS reaches
+  high intra-image racial and gender diversity while keeping aggregate balance competitive and image quality
+  near baseline, a result we validate on two architecturally distinct diffusion transformers, FLUX.1-Dev and
+  SD3.5-Large.</p>
+</section>
+
+<section id="method">
+  <h2>How it works</h2>
+  <p>Press play or drag the step slider to follow one generation.</p>
+  <div class="panel">
+    <div class="controls">
+      <div class="seg" id="sim-arch" role="group" aria-label="Backbone">
+        <button data-v="flux" aria-pressed="true">FLUX.1-dev</button>
+        <button data-v="sd35">SD3.5-Large</button>
+      </div>
+      <label>People <select id="sim-k"><option>2</option><option selected>3</option><option>4</option></select></label>
+      <button id="sim-play" class="btn">▶ Play</button>
+    </div>
+    <div class="timeline" id="timeline"></div>
+    <input type="range" id="sim-step" min="0" value="0" aria-label="Denoising step">
+    <div class="sim">
+      <svg id="sim-svg" viewBox="0 0 320 200" role="img" aria-label="Schematic of the current step"></svg>
+      <div id="sim-real" hidden>
+        <div class="frames">
+          <figure><div class="frame"><img id="traj-base" alt="Without steering at this step"></div><figcaption>Without SGS</figcaption></figure>
+          <figure><div class="frame"><img id="traj-sgs" alt="With SGS at this step"><img id="traj-mask" alt="Predicted person masks" src="data:,"></div><figcaption>With SGS</figcaption></figure>
+        </div>
+        <div class="controls">
+          <div class="seg" id="traj-view" role="group" aria-label="What to show">
+            <button data-v="x0" aria-pressed="true">Predicted image</button>
+            <button data-v="x">Noisy latent</button>
+          </div>
+          <label><input type="checkbox" id="traj-show-mask" checked> Show masks</label>
+        </div>
+      </div>
+      <div>
+        <h3 id="sim-title"></h3>
+        <p id="sim-text"></p>
+        <p class="stat"><span id="sim-calls"></span></p>
+      </div>
+    </div>
+    <p class="note" id="sim-note">The drawing is a schematic, not model output.</p>
+  </div>
+
+  <h3>Finding people before the image exists</h3>
+  <p>A small DETR-style segmentor reads the transformer's own attention features at step 4, when a decoded
+  image would still be too noisy for an external segmentor. Comparison on FLUX.1-dev features:</p>
+  <a href="static/segmentor.jpg"><img class="figure" src="static/segmentor.jpg" loading="lazy"
+     alt="Grid comparing SAM2 oracle, K-Means, spectral clustering, CenterNet and DETR instance masks on four scenes"></a>
+  <p class="caption">From the paper. Harder scenes (four overlapping people) are where the masks degrade. Click to enlarge.</p>
+</section>
+
+<section id="gallery">
+  <h2>Gallery</h2>
+  <p>Same prompt and seed for every method. These are benchmark outputs chosen by a fixed rule
+  (template "A portrait photo of …", seed 0), not picked by eye, so some are weaker than others.</p>
+  <div class="panel">
+    <div class="controls">
+      <div class="seg" id="g-arch" role="group" aria-label="Backbone">
+        <button data-v="flux" aria-pressed="true">FLUX.1-dev</button>
+        <button data-v="sd35">SD3.5-Large</button>
+      </div>
+      <label>Occupation <select id="g-occ"></select></label>
+      <label>People <select id="g-k"><option>2</option><option selected>3</option><option>4</option></select></label>
+    </div>
+    <div class="grid" id="g-grid"></div>
+    <div class="cmd"><code id="g-cmd"></code><button class="btn" data-copy="g-cmd">Copy</button></div>
+    <p class="note">Command to run this prompt and seed yourself. Results can differ across machines and library versions, on SD3.5 sometimes including the composition.</p>
+  </div>
+</section>
+
+<section id="results">
+  <h2>Results</h2>
+  <p>30 occupations × 5 templates × 2–4 people × 10 seeds: 4,500 images per method and backbone.
+  <b>H<sub>ix</sub></b> is the mix of race-and-gender groups <i>within</i> an image (higher is better).
+  <b>DR</b> is how skewed all faces are <i>across</i> images (0 is balanced).</p>
+  <div class="panel viz">
+    <div class="controls">
+      <div class="seg" id="r-arch" role="group" aria-label="Backbone">
+        <button data-v="flux" aria-pressed="true">FLUX.1-dev</button>
+        <button data-v="sd35">SD3.5-Large</button>
+      </div>
+    </div>
+    <div class="charts">
+      <figure>
+        <figcaption>Diversity vs. skew: top left is best</figcaption>
+        <svg id="scatter" viewBox="0 0 440 340" role="img" aria-label="Scatter of intra-image entropy against race deviation ratio"></svg>
+      </figure>
+      <figure>
+        <figcaption><select id="r-metric" aria-label="Metric">
+          <option value="hix">H_ix, intra-image diversity (higher is better)</option>
+          <option value="drr">DR race (lower is better)</option>
+          <option value="drg">DR gender (lower is better)</option>
+          <option value="clip">CLIP score (higher is better)</option>
+          <option value="aes">Aesthetic score change vs. baseline (higher is better)</option>
+        </select></figcaption>
+        <svg id="bars" viewBox="0 0 440 340" role="img" aria-label="Bar chart of the selected metric by method"></svg>
+      </figure>
+    </div>
+    <div class="scroll"><table id="r-table"></table></div>
+    <p class="note">Bars and table show 95% confidence intervals on hover. SGS does not win every column:
+    EA has the lowest race skew, and SGS gives up a little CLIP score.</p>
+    <div id="tip" hidden></div>
+  </div>
+
+  <h3>Human evaluation</h3>
+  <p>65 raters, 2,360 side-by-side judgments. Share preferring SGS (50% would be a tie; * is p &lt; 0.05).</p>
+  <div class="scroll"><table>
+    <tr><th>SGS compared with</th><th>More diverse</th><th>Matches prompt</th><th>Overall preference</th></tr>
+    <tr><td>Baseline</td><td>88.5%*</td><td>46.2%</td><td>47.4%</td></tr>
+    <tr><td>EA</td><td>90.5%*</td><td>89.4%*</td><td>75.6%*</td></tr>
+    <tr><td>FairImagen</td><td>88.8%*</td><td>45.8%</td><td>46.8%</td></tr>
+    <tr><td>RespoDiff</td><td>89.0%*</td><td>51.9%</td><td>51.3%</td></tr>
+    <tr><td>SDID</td><td>90.5%*</td><td>52.3%</td><td>55.1%</td></tr>
+  </table></div>
+
+  <h3>Limitations</h3>
+  <ul>
+    <li>Segmentation gets less accurate with four or more heavily occluded people.</li>
+    <li>Each detected person costs one extra forward pass per steered step.</li>
+    <li>SGS steers regardless of prompt intent: "four male doctors" would still be redistributed.</li>
+    <li>Evaluation covers two genders and four race categories, limited by classifier reliability and dataset labels.
+    Broader spectra exist.</li>
+  </ul>
+</section>
+
+<section id="code">
+  <h2>Run it</h2>
+  <div class="cmd"><pre id="quick">git clone https://github.com/cvims/spatially-gated-steering
+cd spatially-gated-steering
+pip install -r requirements.txt
+huggingface-cli login   # FLUX.1-dev and SD3.5-Large are gated
+
+python inference_flux.py --prompt "A portrait photo of three farmers" --seed 0 --baseline
+python inference_sd35.py --prompt "A portrait photo of three farmers" --seed 0 --baseline</pre>
+  <button class="btn" data-copy="quick">Copy</button></div>
+</section>
+
+<section id="cite">
+  <h2>BibTeX</h2>
+  <div class="cmd"><pre id="bib">@misc{sambandham2026spatiallygateddemographicsteering,
+      title={Spatially Gated Demographic Steering for Debiasing Multi-Person Text-to-Image Generation},
+      author={Venkatesh Thirugnana Sambandham and Torsten Schon},
+      year={2026},
+      eprint={2610.29651},
+      archivePrefix={arXiv},
+      primaryClass={cs.CV},
+      url={https://arxiv.org/abs/2610.29651},
+}</pre><button class="btn" data-copy="bib">Copy</button></div>
+</section>
+</main>
+<script src="data.js"></script>
+<script src="trajectories.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

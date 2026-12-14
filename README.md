@@ -121,4 +121,7 @@ categories, limited by classifier reliability and dataset labels.
 }
 ```
 
-Third-party code is listed in [THIRD_PARTY.md](THIRD_PARTY.md).
+## License
+
+The code in this repository is released under the [MIT License](LICENSE). Parts derived from other projects
+keep their original licences, listed in [THIRD_PARTY.md](THIRD_PARTY.md). Model weights have their own terms.

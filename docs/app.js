@@ -208,3 +208,11 @@ hover($('#scatter')); hover($('#bars'));
 $('#r-metric').onchange = drawBars;
 segmented('r-arch', v => { rArch = v; drawResults(); });
 drawResults();
+
+/* talk video: embed only on click (privacy-friendly) */
+(() => {
+  const box = $('#video'); if (!box) return;
+  box.querySelector('.play').onclick = () => {
+    box.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${box.dataset.id}?autoplay=1&rel=0" title="SGS 4-minute talk" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+  };
+})();
